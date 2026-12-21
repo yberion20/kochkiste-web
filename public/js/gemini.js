@@ -393,9 +393,13 @@ export async function generateImage(title, ingredients) {
     const short = `Professional food photography of ${title || 'a delicious dish'}, appetizing plating, natural light`;
     const res = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(short)}?width=800&height=600&model=flux&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`,
       { signal: AbortSignal.timeout(60000), referrerPolicy: 'no-referrer' });
+    if (res.status === 402 || res.status === 429) {
+      throw new ImportError('Der kostenlose Bilddienst erlaubt nur etwa ein Bild pro Minute. Bitte versuche es gleich noch einmal.', 'QUOTA');
+    }
     const blob = await res.blob();
     if (res.ok && blob.type.startsWith('image/') && blob.size > 5000) return blob;
   } catch (e) {
+    if (e instanceof ImportError) throw e;
     console.warn('[KI-Bild] Pollinations nicht möglich:', e.message);
   }
   throw new ImportError('Das Bild konnte gerade nicht erzeugt werden. Versuche es später noch einmal oder lade ein eigenes Foto hoch.');
