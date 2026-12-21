@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kochkiste | Deine private Rezeptsammlung</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <meta name="theme-color" content="#9a3412">
+  <meta name="description" content="Rezepte sammeln, aus Links, Fotos und PDFs einlesen und beim Kochen skalieren. Alle Daten bleiben auf deinem Gerät.">
+  <!-- Nur die KI-Dienste sind als Ziel erlaubt; Schriften und Icons kommen von hier -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://image.pollinations.ai; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Kochkiste">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="index.css">
+  <link rel="stylesheet" href="theme-modern.css">
+  <!-- Icons -->
+  <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/regular.min.css">
+  <link rel="stylesheet" href="web.css">
+</head>
+<body>
+  <script>
+    // Apply saved theme/design before first paint (avoids flashing the wrong design)
+    try {
+      if (localStorage.getItem('kochkiste.theme') === 'light') document.body.classList.add('light-theme');
+      if (localStorage.getItem('kochkiste.design') === 'modern') document.body.classList.add('design-modern');
+    } catch (e) {}
+  </script>
+  <a href="#main-content" class="sr-only skip-link">Zum Inhalt springen</a>
+  
+  <header class="app-header">
+    <div class="header-container">
+      <div class="logo" id="logo-home" style="cursor: pointer;" role="button" tabindex="0" aria-label="Zur Startseite">
+        <img src="logo.svg" class="logo-mark" alt="" width="44" height="44">
+        <h1>Koch<span>kiste</span></h1>
+      </div>
+      <div class="header-actions">
+        <button id="btn-backup" class="btn-icon" title="Backup herunterladen">
+          <i class="fa-solid fa-download"></i>
+        </button>
+        <button id="btn-settings" class="btn-icon" title="Einstellungen">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+        <button id="theme-toggle" class="btn-icon" title="Design umschalten">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="app-nav" aria-label="Hauptnavigation">
+    <div class="nav-container">
+      <button class="nav-btn active" id="nav-btn-dashboard">
+        <i class="fa-solid fa-utensils"></i> Rezepte
+      </button>
+      <button class="nav-btn" id="nav-btn-pantry">
+        <i class="fa-solid fa-basket-shopping"></i> Was koche ich?
+      </button>
+      <button class="nav-btn" id="nav-btn-planner" style="display: none;">
+        <i class="fa-solid fa-calendar-days"></i> Wochenplaner
+      </button>
+      <button class="nav-btn" id="nav-btn-add">
+        <i class="fa-solid fa-circle-plus"></i> Hinzufügen
+      </button>
+      <button class="nav-btn" id="nav-btn-settings">
+        <i class="fa-solid fa-gear"></i> Einstellungen
+      </button>
+    </div>
+  </nav>
+
+  <main class="app-container" id="main-content" tabindex="-1">
+
+    <!-- 1. DASHBOARD VIEW -->
+    <section id="dashboard-view" class="view-section">
+      <!-- Categories Grid -->
+      <div class="section-title-wrapper" style="margin-top: 1rem;">
+        <h2>Rezept-Kategorien</h2>
+        <div class="search-wrapper">
+          <input type="search" id="dashboard-search-input" aria-label="Rezepte suchen" placeholder="Rezepte suchen (z. B. Pizza, Pasta)..." autocomplete="off">
+          <div class="search-actions-inside">
+            <button type="button" id="btn-search-clear" class="search-clear-btn hidden" title="Eingabe löschen">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <button type="button" id="btn-search-submit" class="search-submit-btn" title="Suchen">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+          </div>
+          <div id="dashboard-search-suggestions" class="search-suggestions-dropdown hidden"></div>
+        </div>
+      </div>
+
+      <div id="categories-grid" class="categories-grid">
+        <!-- Dynamically rendered via app.js -->
+      </div>
+    </section>
+
+    <!-- PANTRY VIEW: find recipes by available food items -->
+    <section id="pantry-view" class="view-section hidden">
+      <div class="view-header pantry-header">
+        <div>
+          <h2 class="category-heading"><i class="fa-solid fa-basket-shopping" style="color: var(--primary);"></i> Was kann ich kochen?</h2>
+          <p class="category-subtitle" style="margin-top: 0.5rem; color: var(--text-secondary);">Gib ein, welche Lebensmittel du gerade da hast. Die App zeigt dir passende Rezepte – sortiert danach, wie wenig dir noch fehlt.</p>
+        </div>
+      </div>
+
+      <div class="pantry-card">
+        <label for="pantry-input" class="pantry-label">Lebensmittel hinzufügen</label>
+        <div class="pantry-input-row">
+          <input type="text" id="pantry-input" list="pantry-suggestions" placeholder="z. B. Eier, Zwiebeln, Paprika" autocomplete="off" aria-describedby="pantry-hint">
+          <button type="button" id="btn-pantry-add" class="btn btn-primary">
+            <i class="fa-solid fa-plus"></i> Hinzufügen
+          </button>
+        </div>
+        <datalist id="pantry-suggestions"></datalist>
+        <p id="pantry-hint" class="pantry-hint">Mit Enter hinzufügen. Mehrere Lebensmittel kannst du mit Komma trennen.</p>
+
+        <ul id="pantry-chips" class="pantry-chips" aria-label="Deine Lebensmittel"></ul>
+
+        <div class="pantry-footer">
+          <div class="pantry-options">
+            <label class="pantry-option">
+              <input type="checkbox" id="pantry-assume-staples" checked>
+              <span>Grundzutaten sind da <span class="pantry-option-hint">(Salz, Pfeffer, Wasser, Öl, Zucker)</span></span>
+            </label>
+            <label class="pantry-option">
+              <input type="checkbox" id="pantry-only-complete">
+              <span>Nur Rezepte, für die ich alles habe</span>
+            </label>
+          </div>
+          <button type="button" id="btn-pantry-clear" class="btn btn-secondary">
+            <i class="fa-solid fa-trash-can"></i> Alle entfernen
+          </button>
+        </div>
+      </div>
+
+      <p id="pantry-result-summary" class="pantry-summary" aria-live="polite"></p>
+      <div id="pantry-results" class="pantry-results"></div>
+    </section>
+
+    <!-- WEEKLY PLANNER VIEW -->
+    <section id="weekly-planner-view" class="view-section hidden">
+      <div class="view-header">
+        <h2 class="category-heading"><i class="fa-solid fa-calendar-days" style="color: var(--primary);"></i> Wochenplaner</h2>
+        <p class="category-subtitle" style="margin-top: 0.5rem; color: var(--text-secondary);">Plane deine Mahlzeiten für die Woche. Ziehe Rezepte auf die Tage (vom Dashboard oder der Suche) oder klicke das Kalender-Icon auf den Rezeptkarten.</p>
+      </div>
+      
+      <div id="weekly-planner-container" class="weekly-planner-container" style="margin-top: 2rem;">
+        <div class="planner-day-col" data-day="0">
+          <div class="day-header">
+            <span>Montag</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(0)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-0"></div>
+        </div>
+        <div class="planner-day-col" data-day="1">
+          <div class="day-header">
+            <span>Dienstag</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(1)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-1"></div>
+        </div>
+        <div class="planner-day-col" data-day="2">
+          <div class="day-header">
+            <span>Mittwoch</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(2)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-2"></div>
+        </div>
+        <div class="planner-day-col" data-day="3">
+          <div class="day-header">
+            <span>Donnerstag</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(3)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-3"></div>
+        </div>
+        <div class="planner-day-col" data-day="4">
+          <div class="day-header">
+            <span>Freitag</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(4)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-4"></div>
+        </div>
+        <div class="planner-day-col" data-day="5">
+          <div class="day-header">
+            <span>Samstag</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(5)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-5"></div>
+        </div>
+        <div class="planner-day-col" data-day="6">
+          <div class="day-header">
+            <span>Sonntag</span>
+            <button class="btn-add-note" onclick="addCustomPlannerNote(6)" title="Notiz hinzufügen"><i class="fa-solid fa-plus-circle"></i></button>
+          </div>
+          <div class="day-recipes-slot" id="planner-slot-6"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADD RECIPE VIEW -->
+    <section id="add-recipe-view" class="view-section hidden">
+      <div class="view-header">
+        <h2 class="category-heading"><i class="fa-solid fa-circle-plus" style="color: var(--primary);"></i> Rezept hinzufügen</h2>
+        <p class="category-subtitle" style="margin-top: 0.5rem; color: var(--text-secondary);">Wähle einen Importweg oder trage ein Rezept manuell ein.</p>
+      </div>
+
+      <div id="ai-key-notice" class="web-notice hidden">
+        <p><i class="fa-solid fa-key"></i> Zum automatischen Einlesen brauchst du einen eigenen, kostenlosen Gemini-Schlüssel von Google. Rezepte von Hand anlegen geht auch ohne.</p>
+        <button type="button" id="btn-open-key-settings" class="btn btn-primary">Schlüssel eintragen</button>
+      </div>
+
+      <div class="import-grid" style="margin-top: 2rem; display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
+        <!-- URL Import Card -->
+        <div class="import-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <h3 style="font-family: var(--font-title); font-size: 1.25rem; margin-bottom: 0.75rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-globe" style="color: var(--primary);"></i> Automatischer Web-Import</h3>
+            <p style="font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem;">Füge einen Link zu einer Rezept-Webseite, einem YouTube-Video oder Short ein. Die KI liest die Seite bzw. schaut sich das Video an (Ton, Texteinblendungen, Bild). Instagram und TikTok lassen sich nicht per Link einlesen: Kopiere dort die Beschreibung in „Text direkt einfügen“ oder lade einen Screenshot hoch.</p>
+          </div>
+          <div class="scrape-form" style="display: flex; gap: 0.75rem; width: 100%;">
+            <div class="input-wrapper" style="flex: 1; position: relative;">
+              <i class="fa-solid fa-link link-icon" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
+              <input type="url" id="scrape-url" aria-label="Link zum Rezept" placeholder="Link zu Webseite oder YouTube …" style="width: 100%; padding: 0.9rem 1rem 0.9rem 2.8rem; background: var(--bg-app); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-family: var(--font-body); font-size: 0.95rem;">
+            </div>
+            <button id="btn-scrape-submit" class="btn btn-primary" style="padding: 0.9rem 2rem; border-radius: 8px;">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Einlesen
+            </button>
+          </div>
+        </div>
+
+        <!-- Photo OCR Card -->
+        <div class="import-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <h3 style="font-family: var(--font-title); font-size: 1.25rem; margin-bottom: 0.75rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-camera" style="color: var(--primary);"></i> Foto-Rezept scannen (OCR)</h3>
+            <p style="font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem;">Fotografiere ein Kochbuch, eine Zeitschrift oder Omas handschriftliche Karte. Unsere KI liest den Text per OCR aus, strukturiert ihn und berechnet die Nährwerte.</p>
+          </div>
+          <div id="photo-drop-zone" class="pdf-drop-zone" style="cursor: pointer;" role="button" tabindex="0" aria-label="Rezept-Foto auswählen">
+            <i class="fa-solid fa-camera upload-icon"></i>
+            <p>Rezept-Foto hierher ziehen oder anklicken</p>
+            <span class="file-limits">Kamera oder Datei (JPG, PNG, WebP, HEIC)</span>
+            <input type="file" id="photo-file-input" accept="image/*" multiple class="hidden">
+          </div>
+        </div>
+
+        <!-- Direct Text Paste Card -->
+        <div class="import-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <h3 style="font-family: var(--font-title); font-size: 1.25rem; margin-bottom: 0.75rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-clipboard" style="color: var(--primary);"></i> Text direkt einfügen</h3>
+            <p style="font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem;">Kopiere den Text (z. B. aus Instagram-Caption, WhatsApp oder Notizen) hier hinein. Die KI formatiert daraus automatisch ein vollständiges Rezept.</p>
+          </div>
+          <div class="paste-form" style="display: flex; flex-direction: column; gap: 0.75rem; width: 100%;">
+            <textarea id="paste-text-input" aria-label="Rezepttext" placeholder="Zutaten und Zubereitung hier als Text reinkopieren..." rows="3" style="width: 100%; padding: 0.8rem 1rem; background: var(--bg-app); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-family: var(--font-body); font-size: 0.9rem; resize: vertical; min-height: 75px;"></textarea>
+            <input type="text" id="paste-source-input" aria-label="Quelle oder Herkunft (optional)" placeholder="Quelle / Herkunft (optional, z. B. Oma Maria, Kochbuch oder Link)..." style="width: 100%; padding: 0.75rem 1rem; background: var(--bg-app); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-family: var(--font-body); font-size: 0.9rem;">
+            <button id="btn-paste-submit" class="btn btn-primary" style="padding: 0.85rem 1.8rem; border-radius: 8px; align-self: flex-end;">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Text einlesen
+            </button>
+          </div>
+        </div>
+
+        <!-- PDF Scan Card -->
+        <div class="import-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <h3 style="font-family: var(--font-title); font-size: 1.25rem; margin-bottom: 0.75rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-file-pdf" style="color: var(--primary);"></i> PDF Rezept-Scan (Bulk-Upload)</h3>
+            <p style="font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem;">Ziehe eine oder mehrere Rezept-PDF-Dateien hierher. Unsere KI extrahiert die Titel, Zutaten und Nährwerte automatisch im Hintergrund.</p>
+          </div>
+          <div id="pdf-drop-zone" class="pdf-drop-zone" role="button" tabindex="0" aria-label="PDF-Dateien auswählen">
+            <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+            <p>PDF-Dateien hierher ziehen oder anklicken</p>
+            <span class="file-limits">Mehrere Dateien gleichzeitig möglich</span>
+            <input type="file" id="pdf-file-input" accept="application/pdf" multiple class="hidden">
+          </div>
+        </div>
+      </div>
+
+      <!-- Manual creation trigger -->
+      <div style="margin-top: 3rem; text-align: center; background: var(--bg-card); border: 1px dashed var(--border-color); border-radius: 16px; padding: 2rem;">
+        <p style="color: var(--text-secondary); margin-bottom: 1.2rem; font-size: 0.95rem;">Möchtest du ein eigenes Rezept komplett manuell aufschreiben?</p>
+        <button id="btn-show-manual" class="btn btn-secondary" style="padding: 1rem 3rem; font-size: 1.1rem; background-color: var(--bg-app); border-color: var(--border-color); border-radius: 8px;">
+          <i class="fa-solid fa-pen-to-square"></i> Rezept manuell schreiben
+        </button>
+      </div>
+    </section>
+
+
+    <!-- 2. CATEGORY VIEW (List of recipes in chosen category) -->
+    <section id="category-view" class="view-section hidden">
+      <div class="view-header category-header-row">
+        <div class="category-header-left">
+          <button id="btn-back-to-dashboard" class="btn btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i> Zurück zur Übersicht
+          </button>
+          <h2 id="category-title" class="category-heading" style="margin: 0;">Hauptspeisen</h2>
+        </div>
+        <div class="category-header-right">
+          <div class="sort-control-wrapper">
+            <label for="category-sort-select" class="sort-label"><i class="fa-solid fa-arrow-down-a-z"></i> Sortierung:</label>
+            <select id="category-sort-select" class="sort-select">
+              <option value="alpha-asc" selected>Alphabetisch (A - Z)</option>
+              <option value="alpha-desc">Alphabetisch (Z - A)</option>
+              <option value="favorites-first">Favoriten / Klassiker zuerst</option>
+              <option value="cooked-first">Gekocht zuerst</option>
+              <option value="new-first">Neu / Ungekocht zuerst</option>
+              <option value="newest">Zuletzt hinzugefügt</option>
+              <option value="oldest">Älteste zuerst</option>
+            </select>
+          </div>
+          <div class="search-wrapper category-search-wrapper">
+            <input type="search" id="category-search-input" aria-label="Rezepte suchen" placeholder="Rezepte suchen..." autocomplete="off">
+            <div class="search-actions-inside">
+              <button type="button" id="btn-category-search-clear" class="search-clear-btn hidden" title="Eingabe löschen">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+              <button type="button" id="btn-category-search-submit" class="search-submit-btn" title="Suchen">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </button>
+            </div>
+            <div id="category-search-suggestions" class="search-suggestions-dropdown hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Filter Bar for Status & Favorites -->
+      <div class="category-filter-bar">
+        <span class="filter-bar-label"><i class="fa-solid fa-filter"></i> Filter:</span>
+        <button type="button" class="filter-chip active" data-filter="all">Alle</button>
+        <button type="button" class="filter-chip chip-favorite" data-filter="favorites">
+          <i class="fa-solid fa-star"></i> Klassiker / Favoriten
+        </button>
+        <button type="button" class="filter-chip chip-cooked" data-filter="cooked">
+          <i class="fa-solid fa-check-double"></i> Schon gekocht
+        </button>
+        <button type="button" class="filter-chip chip-new" data-filter="new">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Neu / Ungekocht
+        </button>
+      </div>
+
+      <div id="recipes-grid" class="recipes-grid">
+        <!-- Recipe cards in the category will be loaded here -->
+      </div>
+    </section>
+
+
+    <!-- 3. FULLSCREEN RECIPE VIEW (Single recipe details page) -->
+    <section id="recipe-view" class="view-section hidden">
+      <div class="view-header">
+        <button id="btn-back-to-category" class="btn btn-secondary">
+          <i class="fa-solid fa-arrow-left"></i> Zurück zur Liste
+        </button>
+      </div>
+
+      <div class="recipe-fullscreen-card">
+        <div id="recipe-image-hero" class="recipe-image-hero">
+          <img id="detail-image" src="" alt="">
+          <div class="hero-overlay"></div>
+          <div class="hero-actions-top">
+            <button type="button" id="btn-detail-toggle-fav" class="btn-hero-action btn-hero-fav" title="Als Klassiker / Favorit markieren">
+              <i class="fa-regular fa-star"></i> <span>Klassiker</span>
+            </button>
+            <button type="button" id="btn-detail-toggle-status" class="btn-hero-action btn-hero-status status-new" title="Klick um Status zwischen Neu und Schon gekocht zu wechseln">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Neu & ungekocht</span>
+            </button>
+            <button id="btn-quick-upload-image" class="btn-hero-photo" title="Eigenes Foto hochladen">
+              <i class="fa-solid fa-camera"></i> <span>Foto ändern</span>
+            </button>
+          </div>
+          <input type="file" id="detail-image-file-input" accept="image/*" class="hidden">
+          <div class="hero-text">
+            <div class="hero-badges-row">
+              <span id="detail-category-badge" class="category-badge">Hauptspeise</span>
+              <span id="detail-favorite-badge" class="badge-tag badge-favorite hidden"><i class="fa-solid fa-star"></i> Klassiker</span>
+              <span id="detail-status-pill" class="badge-tag badge-status status-new"><i class="fa-solid fa-wand-magic-sparkles"></i> Neu</span>
+            </div>
+            <h1 id="detail-title"></h1>
+          </div>
+        </div>
+
+        <div class="recipe-body-grid">
+          <!-- Left Column: Details, Ingredients, Scaling -->
+          <div class="recipe-left-col">
+            <!-- Source Link -->
+            <div id="source-link-container" class="source-link-container">
+              <a id="detail-source-link" href="#" target="_blank" class="source-link">
+                <i class="fa-solid fa-external-link"></i> Originalrezept aufrufen
+              </a>
+            </div>
+
+            <!-- Servings Controller -->
+            <div class="servings-controller">
+              <div class="servings-label">
+                <i class="fa-solid fa-users"></i>
+                <span>Portionen:</span>
+              </div>
+              <div class="servings-actions">
+                <button id="btn-servings-dec" class="btn-calc" title="Eine Portion weniger" aria-label="Eine Portion weniger"><i class="fa-solid fa-minus"></i></button>
+                <span id="servings-display" class="servings-value" aria-live="polite">4</span>
+                <button id="btn-servings-inc" class="btn-calc" title="Eine Portion mehr" aria-label="Eine Portion mehr"><i class="fa-solid fa-plus"></i></button>
+              </div>
+            </div>
+
+            <!-- Ingredients -->
+            <div class="ingredients-section">
+              <h3>Zutaten</h3>
+              <ul id="ingredients-list" class="ingredients-list">
+                <!-- Loaded via JS -->
+              </ul>
+              <button id="btn-export-keep" class="btn btn-secondary" style="width: 100%; margin-top: 1rem; background-color: rgba(254, 240, 138, 0.15); color: #eab308; border-color: rgba(234, 179, 8, 0.3); display: flex; align-items: center; justify-content: center; gap: 0.5rem; white-space: normal; text-align: center;">
+                <i class="fa-solid fa-lightbulb"></i> Einkaufsliste kopieren & Keep öffnen
+              </button>
+              <button id="btn-export-ai" class="btn btn-secondary" style="width: 100%; margin-top: 0.75rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; white-space: normal; text-align: center;" title="Zutaten mit Mengen als Text für eine KI in die Zwischenablage kopieren">
+                <i class="fa-solid fa-copy"></i> Zutaten für KI kopieren
+              </button>
+            </div>
+
+            <!-- Notes Section -->
+            <div id="detail-notes-section" class="detail-notes-section hidden" style="margin-top: 2rem; padding: 1.2rem; background: var(--bg-card); border-left: 4px solid var(--primary); border-radius: 8px; border: 1px solid var(--border-color); border-left: 4px solid var(--primary);">
+              <h3 style="font-family: var(--font-title); font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i class="fa-solid fa-note-sticky" style="color: var(--primary);"></i> Persönliche Notizen</h3>
+              <p id="detail-notes-text" style="font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5; white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; margin: 0;"></p>
+            </div>
+          </div>
+
+          <!-- Right Column: Nutrition, Instructions -->
+          <div class="recipe-right-col">
+            <!-- Nutrition Facts Card -->
+            <div class="nutrition-card">
+              <h3>Nährwerte pro Portion</h3>
+              <div class="nutrition-grid">
+                <div class="nutrition-item">
+                  <span class="nutrition-value" id="nutr-calories">0</span>
+                  <span class="nutrition-label">kcal</span>
+                </div>
+                <div class="nutrition-item accent-protein">
+                  <span class="nutrition-value" id="nutr-protein">0</span>
+                  <span class="nutrition-label">Protein (g)</span>
+                </div>
+                <div class="nutrition-item accent-carbs">
+                  <span class="nutrition-value" id="nutr-carbs">0</span>
+                  <span class="nutrition-label">Kohlenh. (g)</span>
+                </div>
+                <div class="nutrition-item accent-fat">
+                  <span class="nutrition-value" id="nutr-fat">0</span>
+                  <span class="nutrition-label">Fett (g)</span>
+                </div>
+              </div>
+              
+              <!-- Macro Distribution Visualizer -->
+              <div class="macro-bar-wrapper">
+                <div class="macro-bar">
+                  <div id="macro-bar-protein" class="macro-segment protein" style="width: 0%"></div>
+                  <div id="macro-bar-carbs" class="macro-segment carbs" style="width: 0%"></div>
+                  <div id="macro-bar-fat" class="macro-segment fat" style="width: 0%"></div>
+                </div>
+                <div class="macro-legend">
+                  <span><i class="fa-solid fa-circle protein-color"></i> Protein (<span id="macro-pct-protein">0</span>%)</span>
+                  <span><i class="fa-solid fa-circle carbs-color"></i> Kohlenhydrate (<span id="macro-pct-carbs">0</span>%)</span>
+                  <span><i class="fa-solid fa-circle fat-color"></i> Fett (<span id="macro-pct-fat">0</span>%)</span>
+                </div>
+              </div>
+              <div id="total-nutrition-summary" class="total-nutrition-summary"></div>
+            </div>
+
+            <!-- Instructions -->
+            <div class="instructions-section">
+              <h3>Zubereitung</h3>
+              <ol id="instructions-list" class="instructions-list">
+                <!-- Loaded via JS -->
+              </ol>
+            </div>
+
+            <!-- Actions -->
+            <div class="panel-actions">
+              <!-- Edit/Change Category Selector -->
+              <div class="category-select-wrapper">
+                <label for="recipe-category-select">Kategorie ändern:</label>
+                <select id="recipe-category-select" class="category-select">
+                  <option value="Vorspeise">Vorspeise</option>
+                  <option value="Hauptspeise">Hauptspeise</option>
+                  <option value="Nachspeise">Nachspeise</option>
+                  <option value="Backen süß">Backen süß</option>
+                  <option value="Backen herzhaft">Backen herzhaft</option>
+                  <option value="Baby-Rezepte">Baby-Rezepte</option>
+                </select>
+              </div>
+              <button id="btn-start-cooking" class="btn btn-primary" style="width: 100%; margin-bottom: 0.75rem; padding: 0.9rem; font-size: 1.05rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 8px;">
+                <i class="fa-solid fa-fire-burner"></i> Kochmodus starten
+              </button>
+              <div class="recipe-action-buttons-group">
+                <button id="btn-edit-recipe" class="btn btn-secondary" style="flex: 1; background-color: var(--bg-card); border-color: var(--border-color);">
+                  <i class="fa-solid fa-pen-to-square"></i> Bearbeiten
+                </button>
+                <button id="btn-delete-recipe" class="btn btn-danger" style="flex: 1;">
+                  <i class="fa-solid fa-trash"></i> Rezept löschen
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. MANUAL RECIPE FORM VIEW -->
+    <section id="manual-view" class="view-section hidden">
+      <div class="view-header">
+        <button id="btn-back-from-manual" class="btn btn-secondary">
+          <i class="fa-solid fa-arrow-left"></i> Zurück zur Übersicht
+        </button>
+        <h2 class="category-heading">Rezept manuell schreiben</h2>
+      </div>
+
+      <div class="recipe-fullscreen-card" style="padding: 2.5rem;">
+        <form id="manual-recipe-form" class="manual-recipe-form">
+          <div class="form-grid">
+            <!-- Left Column: Details -->
+            <div class="form-col">
+              <div class="form-group">
+                <label for="manual-title">Titel *</label>
+                <input type="text" id="manual-title" placeholder="z.B. Omas Apfelkuchen" required>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="manual-category">Kategorie</label>
+                  <select id="manual-category">
+                    <option value="Vorspeise">Vorspeise</option>
+                    <option value="Hauptspeise" selected>Hauptspeise</option>
+                    <option value="Nachspeise">Nachspeise</option>
+                    <option value="Backen süß">Backen süß</option>
+                    <option value="Backen herzhaft">Backen herzhaft</option>
+                    <option value="Baby-Rezepte">Baby-Rezepte</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="manual-servings">Portionen *</label>
+                  <input type="number" id="manual-servings" min="1" value="4" required>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="manual-cooked-status">Kochstatus</label>
+                  <select id="manual-cooked-status">
+                    <option value="new" selected>Neu & ungekocht</option>
+                    <option value="cooked">Schonmal gekocht</option>
+                  </select>
+                </div>
+                <div class="form-group" style="display: flex; flex-direction: column; justify-content: flex-end;">
+                  <label class="checkbox-label" style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; padding: 0.75rem 0.5rem; user-select: none;">
+                    <input type="checkbox" id="manual-is-favorite" style="width: 1.25rem; height: 1.25rem; accent-color: #f59e0b; cursor: pointer;">
+                    <span style="font-weight: 600; color: var(--text-primary);"><i class="fa-solid fa-star" style="color: #f59e0b;"></i> Klassiker / Favorit</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="manual-source">Quelle / Herkunft (optional)</label>
+                <input type="text" id="manual-source" placeholder="z. B. Oma Maria, Jamie Oliver Kochbuch S. 42 oder Link (https://...)">
+              </div>
+
+              <div class="form-group">
+                <label>Rezept-Foto (optional)</label>
+                <div class="image-upload-wrapper">
+                  <div class="image-upload-controls" style="display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap;">
+                    <label for="manual-image-file" class="btn btn-secondary" style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; padding: 0.6rem 1.1rem; background-color: var(--bg-card); border-color: var(--border-color);">
+                      <i class="fa-solid fa-camera"></i> Foto vom Gerät hochladen
+                    </label>
+                    <input type="file" id="manual-image-file" accept="image/*" class="hidden">
+                    <button type="button" id="btn-generate-ai-image" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; padding: 0.6rem 1.1rem; background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(6, 182, 212, 0.15)); border: 1px solid var(--primary); color: var(--primary);">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i> KI-Bild generieren
+                    </button>
+                    <span style="color: var(--text-secondary); font-size: 0.85rem;">oder Bild-URL einfügen:</span>
+                  </div>
+                  <input type="text" id="manual-image-url" aria-label="Bild-URL" placeholder="https://... Link zu einem Online-Bild">
+                  <div id="manual-image-preview-container" class="image-preview-container hidden" style="margin-top: 0.75rem; position: relative; width: 100%; max-width: 320px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+                    <img id="manual-image-preview" src="" alt="Foto Vorschau" style="width: 100%; height: 180px; object-fit: cover; display: block;">
+                    <button type="button" id="btn-remove-preview" title="Foto entfernen" style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(0,0,0,0.75); color: #fff; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.9rem;">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <h3 class="form-section-title" style="margin-top: 2rem; margin-bottom: 1rem; font-family: var(--font-title); font-size: 1.1rem; color: var(--text-secondary); font-weight: 700; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">Nährwerte pro Portion (optional)</h3>
+              <div class="form-row-4">
+                <div class="form-group">
+                  <label for="manual-calories">Kalorien (kcal)</label>
+                  <input type="number" id="manual-calories" min="0" placeholder="0">
+                </div>
+                <div class="form-group">
+                  <label for="manual-protein">Protein (g)</label>
+                  <input type="number" id="manual-protein" min="0" step="0.1" placeholder="0">
+                </div>
+                <div class="form-group">
+                  <label for="manual-carbs">Kohlenh. (g)</label>
+                  <input type="number" id="manual-carbs" min="0" step="0.1" placeholder="0">
+                </div>
+                <div class="form-group">
+                  <label for="manual-fat">Fett (g)</label>
+                  <input type="number" id="manual-fat" min="0" step="0.1" placeholder="0">
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Textareas -->
+            <div class="form-col">
+              <div class="form-group">
+                <label for="manual-ingredients">Zutaten (Eine Zutat pro Zeile) *</label>
+                <textarea id="manual-ingredients" rows="8" placeholder="300g Mehl&#10;2 Stück Eier&#10;1 Prise Salz&#10;Milch nach Geschmack" required></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="manual-instructions">Zubereitungsschritte (Ein Schritt pro Zeile) *</label>
+                <textarea id="manual-instructions" rows="8" placeholder="Mehl in eine Schüssel geben.&#10;Eier und Milch hinzufügen.&#10;Alles zu einem Teig verrühren." required></textarea>
+              </div>
+
+              <div class="form-group" style="margin-top: 1rem;">
+                <label for="manual-notes">Persönliche Notizen (optional)</label>
+                <textarea id="manual-notes" rows="3" placeholder="z.B. Schmeckt am nächsten Tag noch besser, super mit Zitronenabrieb."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary" style="padding: 0.9rem 2.5rem; font-size: 1rem;">
+              <i class="fa-solid fa-floppy-disk"></i> Rezept speichern
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 6. SETTINGS VIEW -->
+    <section id="settings-view" class="view-section hidden">
+      <div class="view-header">
+        <h2 class="category-heading"><i class="fa-solid fa-gear" style="color: var(--primary);"></i> Einstellungen</h2>
+        <p class="category-subtitle" style="margin-top: 0.5rem; color: var(--text-secondary);">
+          KI-Schlüssel, Backup, Darstellung und Kategorien.
+        </p>
+      </div>
+
+      <div class="settings-card" id="settings-ai">
+        <div class="settings-card-header">
+          <div class="settings-card-title">
+            <i class="fa-solid fa-key" style="color: var(--primary);"></i>
+            <h3>KI-Schlüssel (Google Gemini)</h3>
+          </div>
+          <span id="ai-key-status" class="web-status" aria-live="polite"></span>
+        </div>
+        <p class="settings-card-desc">
+          Links, Fotos, PDFs und Texte liest Googles KI Gemini aus. Dafür braucht jeder seinen eigenen Schlüssel:
+          Erstelle ihn kostenlos im <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> und füge ihn hier ein.
+          Er wird nur auf diesem Gerät gespeichert und nur an Google gesendet. Was du einliest, wird zur Auswertung an Google übertragen.
+        </p>
+        <form id="ai-key-form" class="web-form-row">
+          <input type="password" id="ai-key-input" aria-label="Gemini-Schlüssel" placeholder="Schlüssel einfügen" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit" class="btn btn-primary">Prüfen &amp; speichern</button>
+          <button type="button" id="btn-ai-key-remove" class="btn btn-secondary hidden">Entfernen</button>
+        </form>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-header">
+          <div class="settings-card-title">
+            <i class="fa-solid fa-box-archive" style="color: var(--primary);"></i>
+            <h3>Backup</h3>
+          </div>
+        </div>
+        <p class="settings-card-desc">
+          Deine Rezepte liegen nur in diesem Browser. Löschst du die Browserdaten, sind sie weg; Safari kann sie auch selbst löschen, wenn du die Seite länger nicht öffnest.
+          Lege die App deshalb auf den Home-Bildschirm und lade ab und zu ein Backup herunter. Damit ziehst du auch auf ein anderes Gerät um.
+        </p>
+        <div class="web-form-row">
+          <button type="button" id="btn-backup-export" class="btn btn-primary"><i class="fa-solid fa-download"></i> Backup herunterladen</button>
+          <button type="button" id="btn-backup-import" class="btn btn-secondary"><i class="fa-solid fa-upload"></i> Backup einspielen</button>
+          <input type="file" id="backup-file-input" accept="application/json,.json" class="hidden">
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-header">
+          <div class="settings-card-title">
+            <i class="fa-solid fa-palette" style="color: var(--primary);"></i>
+            <h3>Darstellung</h3>
+          </div>
+        </div>
+        <p class="settings-card-desc">
+          Wähle das Design der App. Die Einstellung wird in diesem Browser gespeichert.
+        </p>
+        <div class="design-switch" role="radiogroup" aria-label="Design auswählen">
+          <label class="design-option">
+            <input type="radio" name="design-choice" value="classic">
+            <span class="design-option-body">
+              <span class="design-option-preview preview-classic" aria-hidden="true"></span>
+              <span class="design-option-title">Klassisch</span>
+              <span class="design-option-desc">Das Standard-Design mit Farbverläufen und Glas-Effekten.</span>
+            </span>
+          </label>
+          <label class="design-option">
+            <input type="radio" name="design-choice" value="modern">
+            <span class="design-option-body">
+              <span class="design-option-preview preview-modern" aria-hidden="true"></span>
+              <span class="design-option-title">Modern</span>
+              <span class="design-option-desc">Ruhig, klar und warm – mit Serifen-Überschriften und viel Weißraum.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-header">
+          <div class="settings-card-title">
+            <i class="fa-solid fa-layer-group" style="color: var(--primary);"></i>
+            <h3>Kategorien verwalten</h3>
+          </div>
+          <button id="btn-open-add-category" class="btn btn-primary">
+            <i class="fa-solid fa-plus"></i> Neue Kategorie
+          </button>
+        </div>
+        <p class="settings-card-desc">
+          Alle hier angelegten Kategorien stehen dir im Dashboard, beim Erfassen von Rezepten und bei der KI-Erkennung zur Verfügung.
+        </p>
+
+        <div id="settings-categories-list" class="settings-categories-list">
+          <!-- Dynamically populated via JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <p>&copy; 2026 Kochkiste. Deine Rezepte bleiben auf deinem Gerät.</p>
+  </footer>
+
+  <!-- Modal: Create / Edit Category -->
+  <div id="modal-category" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-category-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-category-title"><i class="fa-solid fa-folder-plus"></i> Neue Kategorie anlegen</h3>
+        <button id="btn-close-category-modal" class="modal-close-btn" type="button" aria-label="Schließen">&times;</button>
+      </div>
+      <form id="category-form" class="modal-body">
+        <input type="hidden" id="category-id" value="">
+
+        <div class="form-group">
+          <label for="category-name-input">Name der Kategorie *</label>
+          <input type="text" id="category-name-input" placeholder="z. B. Suppen & Eintöpfe, Pasta, Cocktails..." required>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="category-color-input">Farbe</label>
+            <div class="color-picker-wrapper">
+              <input type="color" id="category-color-input" value="#10b981">
+              <div class="color-presets" id="category-color-presets">
+                <button type="button" class="color-preset" style="background: #10b981;" data-color="#10b981" title="Smaragdgrün"></button>
+                <button type="button" class="color-preset" style="background: #f97316;" data-color="#f97316" title="Orange"></button>
+                <button type="button" class="color-preset" style="background: #ec4899;" data-color="#ec4899" title="Pink"></button>
+                <button type="button" class="color-preset" style="background: #d97706;" data-color="#d97706" title="Bernstein"></button>
+                <button type="button" class="color-preset" style="background: #8b5cf6;" data-color="#8b5cf6" title="Lila"></button>
+                <button type="button" class="color-preset" style="background: #06b6d4;" data-color="#06b6d4" title="Cyan"></button>
+                <button type="button" class="color-preset" style="background: #eab308;" data-color="#eab308" title="Gelb"></button>
+                <button type="button" class="color-preset" style="background: #ef4444;" data-color="#ef4444" title="Rot"></button>
+                <button type="button" class="color-preset" style="background: #3b82f6;" data-color="#3b82f6" title="Blau"></button>
+                <button type="button" class="color-preset" style="background: #84cc16;" data-color="#84cc16" title="Limette"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="category-order-input">Reihenfolge (Sortierung)</label>
+            <input type="number" id="category-order-input" value="10" min="0" step="1">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Icon auswählen</label>
+          <input type="hidden" id="category-icon-input" value="fa-utensils">
+          <div class="icon-picker-grid" id="category-icon-grid">
+            <!-- Icon picker items rendered dynamically -->
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-category" class="btn btn-secondary">Abbrechen</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Delete Category Confirmation & Recipe Reassignment -->
+  <div id="modal-delete-category" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-delete-category-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="modal-delete-category-title"><i class="fa-solid fa-triangle-exclamation" style="color: var(--danger);"></i> Kategorie löschen</h3>
+        <button id="btn-close-delete-modal" class="modal-close-btn" type="button" aria-label="Schließen">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-category-warning-text" style="line-height: 1.5; color: var(--text-primary);">
+          Möchtest du diese Kategorie wirklich löschen?
+        </p>
+        <div id="delete-reassign-wrapper" class="form-group" style="margin-top: 1.25rem;">
+          <label for="delete-target-category-select">Rezepte verschieben nach:</label>
+          <select id="delete-target-category-select" style="width: 100%;">
+            <!-- Other categories dynamically populated -->
+          </select>
+          <small style="color: var(--text-secondary); display: block; margin-top: 0.35rem;">
+            Vorhandene Rezepte werden nicht gelöscht, sondern sicher in die gewählte Kategorie übertragen.
+          </small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-delete-category" class="btn btn-secondary">Abbrechen</button>
+        <button type="button" id="btn-confirm-delete-category" class="btn btn-danger">
+          <i class="fa-solid fa-trash"></i> Endgültig löschen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Modal / Scraping Overlay -->
+  <div id="loading-overlay" class="loading-overlay hidden">
+    <div class="loading-content" role="status" aria-live="polite">
+      <div class="loader-animation">
+        <i class="fa-solid fa-cookie-bite fa-spin-pulse"></i>
+        <i class="fa-solid fa-utensils floating-utensil"></i>
+      </div>
+      <h3 id="loading-title">Rezept wird analysiert...</h3>
+      <p id="loading-message">Unser KI-Küchenchef liest die Inhalte aus, übersetzt ins Deutsche, rechnet Maßeinheiten um und schätzt die Kalorienwerte.</p>
+    </div>
+  </div>
+
+  <!-- 5. COOKING OVERLAY (Fullscreen Cooking Mode) -->
+  <div id="cooking-overlay" class="cooking-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cooking-recipe-title">
+    <button id="btn-close-cooking" class="cooking-close-btn" title="Kochmodus beenden">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    
+    <div class="cooking-container">
+      <!-- Main step card -->
+      <div class="cooking-card">
+        <div class="cooking-progress-wrapper">
+          <div class="cooking-progress-bar">
+            <div id="cooking-progress-fill" class="cooking-progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="cooking-step-indicator" class="cooking-step-indicator">Schritt 1 von 5</span>
+        </div>
+        
+        <h2 id="cooking-recipe-title" class="cooking-title">Rezept Titel</h2>
+        
+        <div class="cooking-step-content-wrapper">
+          <p id="cooking-step-text" class="cooking-step-text" aria-live="polite">Schritt Beschreibung hier...</p>
+        </div>
+        
+        <div class="cooking-nav-buttons">
+          <button id="btn-cooking-prev" class="btn btn-secondary cooking-nav-btn"><i class="fa-solid fa-arrow-left"></i> Zurück</button>
+          <button id="btn-cooking-next" class="btn btn-primary cooking-nav-btn">Weiter <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+      </div>
+      
+      <!-- Side Pane: Ingredients Quick View -->
+      <div class="cooking-side-pane">
+        <h3><i class="fa-solid fa-users"></i> Zutaten für <span id="cooking-servings-display">4</span> Port.</h3>
+        <ul id="cooking-ingredients-list" class="cooking-ingredients-list">
+          <!-- Loaded via JS -->
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- api.js ersetzt den Server: alle /api/-Aufrufe aus app.js laufen im Browser -->
+  <script type="module" src="js/api.js"></script>
+  <script src="app.js" defer></script>
+  <script type="module" src="js/web.js"></script>
+</body>
+</html>

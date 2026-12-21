@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Kochkiste">
+  <title>Kochkiste</title>
+  <!-- Back recipe card, slightly tilted -->
+  <g transform="rotate(-11 26 22)">
+    <rect x="12" y="9" width="27" height="24" rx="3.5" fill="#F2DCC0"/>
+    <path d="M17 16h15M17 21h11" stroke="#D9B48C" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <!-- Front recipe card -->
+  <rect x="23" y="6" width="28" height="27" rx="3.5" fill="#FFF8EE" stroke="#E8D3B8" stroke-width="1.2"/>
+  <path d="M28 14h13M28 19h17M28 24h11" stroke="#D7B28A" stroke-width="2" stroke-linecap="round"/>
+  <!-- Little herb sprig on the card -->
+  <path d="M45.5 9.5c-3.2.4-5 2.6-4.6 5.6 3-.3 4.9-2.4 4.6-5.6z" fill="#7C9A5A"/>
+  <path d="M41.2 15.4l3.2-4.6" stroke="#5E7D44" stroke-width="1" stroke-linecap="round"/>
+  <!-- Box lid rim -->
+  <rect x="5" y="28" width="54" height="9" rx="4.5" fill="#A4532A"/>
+  <!-- Box body -->
+  <path d="M8 34h48v15.5A7.5 7.5 0 0 1 48.5 57h-33A7.5 7.5 0 0 1 8 49.5z" fill="#C9733F"/>
+  <!-- Wood grain -->
+  <path d="M12 41c5-1.2 8-1.2 11 0M41 47c4.5-1.2 7.5-1.2 11 0M13 52c3.5-.9 6-.9 8.5 0" stroke="#B5612F" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <!-- Label plate with heart -->
+  <rect x="24" y="40" width="16" height="11" rx="3" fill="#FFF1DE"/>
+  <path d="M32 48.6c-.3 0-.6-.1-.8-.3-1.9-1.6-3.4-2.9-3.4-4.6 0-1.2.9-2.1 2.1-2.1.9 0 1.6.5 2.1 1.2.5-.7 1.2-1.2 2.1-1.2 1.2 0 2.1.9 2.1 2.1 0 1.7-1.5 3-3.4 4.6-.2.2-.5.3-.8.3z" fill="#B23A1E"/>
+</svg>
